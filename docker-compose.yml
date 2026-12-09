@@ -1,0 +1,55 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: litera_server_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: litera_user
+      POSTGRES_PASSWORD: litera_secret_password
+      POSTGRES_DB: litera_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - litera_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U litera_user -d litera_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: litera_server_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - litera_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: litera_server_api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://litera_user:litera_secret_password@db:5432/litera_db
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET_KEY: change-me-in-production
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,https://fpmi-hci-2026.github.io
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  litera_pgdata:
+  litera_redisdata:
